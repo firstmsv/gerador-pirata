@@ -412,8 +412,17 @@
         messagingSenderId: "141075849217",
         appId: "1:141075849217:web:c06485079a85de66d2e000",
       };
-      firebase.initializeApp(firebaseConfig);
-      const db = firebase.firestore();
+
+      // O gerador deve funcionar mesmo se os SDKs do Firebase não carregarem.
+      var db = null;
+      try {
+        if (typeof firebase !== "undefined") {
+          if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+          db = firebase.firestore();
+        }
+      } catch (error) {
+        console.warn("Firebase indisponível; o gerador continuará funcionando.", error);
+      }
     </script>
     <script src="script.js" defer></script>
 
