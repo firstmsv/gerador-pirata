@@ -605,27 +605,31 @@ const i18n = {
 //  INICIALIZAÇÃO
 // ══════════════════════════════════════════════════════════
 document.addEventListener("DOMContentLoaded", () => {
-  document.getElementById("current-year").textContent =
-    new Date().getFullYear();
+  const yearEl = document.getElementById("current-year");
+  if (yearEl) yearEl.textContent = new Date().getFullYear();
 
   autoDetectLang();
   generateSuggestions();
   renderFavorites();
   syncCounter();
-
-  // Atualiza contador a cada 7 segundos (+1 a +4 por tick — realista)
-  setInterval(() => {
-    syncCounter(Math.floor(Math.random() * 4) + 1);
-  }, 7000);
 });
 
 // ══════════════════════════════════════════════════════════
 //  CONTADOR REAL (Firestore)
 // ══════════════════════════════════════════════════════════
 async function syncCounter(increment = 0) {
+  const el = document.getElementById("counter");
+
+  // Firebase é opcional: sua indisponibilidade não bloqueia o gerador.
+  if (typeof firebase === "undefined" || !db) {
+    if (el) el.hidden = true;
+    return;
+  }
+
   try {
     const ref = db.collection("stats").doc("global");
 
+    // Incrementa somente quando uma ação explícita gera um nome.
     if (increment > 0) {
       await ref.set(
         { totalNames: firebase.firestore.FieldValue.increment(increment) },
@@ -636,13 +640,14 @@ async function syncCounter(increment = 0) {
     const snap = await ref.get();
     const total = snap.exists ? snap.data().totalNames || 0 : 0;
 
-    const el = document.getElementById("counter");
     if (el) {
+      el.hidden = false;
       const t = i18n[currentLang];
       el.textContent = `⚡ ${total.toLocaleString()} ${t.counter}`;
     }
   } catch (e) {
-    // Firebase indisponível — silencia o erro
+    // Não exibe um contador possivelmente desatualizado ou incorreto.
+    if (el) el.hidden = true;
     console.warn("Counter sync failed:", e.message);
   }
 }
@@ -781,6 +786,7 @@ function useSuggestion(name) {
   currentName = name;
   typeWriter(name);
   document.getElementById("result-title").textContent = "";
+  syncCounter(1);
 }
 
 // ══════════════════════════════════════════════════════════
