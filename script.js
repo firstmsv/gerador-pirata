@@ -543,6 +543,8 @@ const i18n = {
     quizStr: "Estratégico",
     quizMys: "Misterioso",
     copied: "✅ Nome copiado!",
+    shareFallback: "📋 Compartilhamento indisponível aqui. Nome e link copiados!",
+    shareUnavailable: "Não foi possível compartilhar ou copiar automaticamente. Tente copiar o nome.",
     favSaved: "⭐ Favoritado!",
     favDupe: "Esse nome já está nos favoritos!",
     noName: "Gere um nome primeiro!",
@@ -568,6 +570,8 @@ const i18n = {
     quizStr: "Strategist",
     quizMys: "Mysterious",
     copied: "✅ Name copied!",
+    shareFallback: "📋 Sharing is unavailable here. Name and link copied!",
+    shareUnavailable: "Could not share or copy automatically. Please copy the name manually.",
     favSaved: "⭐ Favorited!",
     favDupe: "This name is already in favorites!",
     noName: "Generate a name first!",
@@ -593,6 +597,8 @@ const i18n = {
     quizStr: "Estratega",
     quizMys: "Misterioso",
     copied: "✅ ¡Nombre copiado!",
+    shareFallback: "📋 Compartir no está disponible aquí. ¡Nombre y enlace copiados!",
+    shareUnavailable: "No se pudo compartir ni copiar automáticamente. Copia el nombre manualmente.",
     favSaved: "⭐ ¡Guardado en favoritos!",
     favDupe: "¡Este nombre ya está en favoritos!",
     noName: "¡Genera un nombre primero!",
@@ -862,17 +868,55 @@ function renderFavorites() {
     .join("");
 }
 
-function shareNative() {
+async function shareNative() {
   const t = i18n[currentLang];
   if (!currentName) {
     showToast(t.noName);
     return;
   }
 
-  if (navigator.share) {
-    navigator.share({ title: t.title, text: currentName, url: location.href });
-  } else {
-    copyName();
+  const shareText = `${currentName} — ${location.href}`;
+  const canUseNativeShare =
+    location.protocol !== "file:" &&
+    window.isSecureContext &&
+    typeof navigator.share === "function";
+
+  // A API nativa de compartilhamento pode falhar em prévias locais (file://).
+  // Nesses casos, usamos cópia como alternativa sem interromper o gerador.
+  if (canUseNativeShare) {
+    try {
+      await navigator.share({
+        title: t.title,
+        text: currentName,
+        url: location.href,
+      });
+      return;
+    } catch (error) {
+      // Cancelar a folha de compartilhamento é uma ação normal do usuário.
+      if (error && error.name === "AbortError") return;
+      console.warn("Native share failed; using clipboard fallback:", error);
+    }
+  }
+
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      await navigator.clipboard.writeText(shareText);
+    } else {
+      const field = document.createElement("textarea");
+      field.value = shareText;
+      field.setAttribute("readonly", "");
+      field.style.position = "fixed";
+      field.style.opacity = "0";
+      document.body.appendChild(field);
+      field.select();
+      const copied = document.execCommand("copy");
+      field.remove();
+      if (!copied) throw new Error("Clipboard fallback was unavailable.");
+    }
+    showToast(t.shareFallback);
+  } catch (error) {
+    console.warn("Share fallback failed:", error);
+    showToast(t.shareUnavailable);
   }
 }
 
