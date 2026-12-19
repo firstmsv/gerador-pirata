@@ -785,8 +785,6 @@ function typeWriter(text) {
 function useSuggestion(name) {
   currentName = name;
   typeWriter(name);
-  document.getElementById("result-title").textContent = "";
-  syncCounter(1);
 }
 
 // ══════════════════════════════════════════════════════════
@@ -887,4 +885,5 @@ function quizAnswer(tipo) {
   currentName = name;
   typeWriter(name);
   document.getElementById("result-title").textContent = "";
+  syncCounter(1);
 }
